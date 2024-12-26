@@ -13,8 +13,7 @@
   <img height=25 src="https://user-images.githubusercontent.com/18670428/67620073-ca558e00-f7fa-11e9-9ea2-ed3a80c59210.png"/><img height=25/>
 --->
 - :bar_chart: Experienced in Analysis & Analytics in Market Data and Operational Risk, within Financial Institutions.
-- :telescope: Interested in blockchain technologies, derivaties and statistics.
-- 🌱 I’m currently learning Java.
+- :telescope: Interested in blockchain and other merging technologies.
 
 <p align="left">
   <img src="https://komarev.com/ghpvc/?username=bogdansmd&label=Profile%20views&color=0e75b6&style=flat" alt="bogdansmd" />
