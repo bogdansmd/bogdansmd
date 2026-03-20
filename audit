@@ -1,0 +1,425 @@
+================================================================================
+              WINDOWS CALCULATOR WEB APPLICATION - SECURITY & CODE AUDIT
+================================================================================
+
+Audit Date:    2026-03-20
+Files Audited: index.html (68 lines), style.css (235 lines), script.js (349 lines)
+Auditor:       Automated Code Audit
+
+================================================================================
+                            TABLE OF CONTENTS
+================================================================================
+
+  1. Executive Summary
+  2. Correctness
+  3. Security
+  4. Code Quality
+  5. Accessibility
+  6. UI/UX Fidelity
+  7. Performance
+  8. Browser Compatibility
+  9. Summary of Findings
+
+================================================================================
+  1. EXECUTIVE SUMMARY
+================================================================================
+
+The application is a single-page Windows Calculator clone built with vanilla
+HTML, CSS, and JavaScript. It implements basic arithmetic, memory functions,
+unary operations (square, square root, reciprocal, percent, negate), and
+keyboard input. The code is reasonably clean and functional. However, there
+are several correctness edge cases, significant accessibility gaps, and minor
+UI fidelity issues relative to the real Windows Calculator.
+
+Total findings: 27
+  Critical: 1
+  High:     5
+  Medium:   9
+  Low:      7
+  Info:     5
+
+================================================================================
+  2. CORRECTNESS
+================================================================================
+
+[HIGH] C-01: Floating-point precision issues in chained operations
+  File: script.js, line 47-55 (calculate function)
+  The calculate function uses raw JavaScript arithmetic with no precision
+  correction. For example, 0.1 + 0.2 yields 0.30000000000000004. While
+  formatNumber() uses toPrecision(16) which mitigates some display issues,
+  intermediate values stored in previousValue retain full float imprecision,
+  which can compound across chained operations.
+  Recommendation: Use a decimal arithmetic library (e.g., decimal.js) or
+  implement rounding to ~12 significant digits after each operation, matching
+  Windows Calculator behavior.
+
+[MEDIUM] C-02: Error state not fully locked down
+  File: script.js, lines 200-201 (negate function)
+  The negate function checks for error strings "Cannot divide by zero" and
+  "Result is undefined" but not "Invalid input" (produced by sqrt of
+  negative, line 249). If the display shows "Invalid input", the user can
+  press +/- and parseFloat will return NaN, resulting in "Result is undefined"
+  being displayed -- a confusing secondary error.
+  Additionally, after an error state, digit input is still accepted and
+  concatenated to the error string before parseFloat strips it (line 68-70).
+  The inputDigit function on line 68 does: raw === '0' ? digit : raw + digit.
+  If currentInput is "Cannot divide by zero", raw will be that string, and
+  pressing "5" sets currentInput to "Cannot divide by zero5". This is then
+  displayed verbatim before any formatting can fix it.
+  Recommendation: Add a global error flag. When set, reject all input except
+  C (clear) and CE (clear entry). Check for error state at the top of
+  inputDigit, inputDecimal, handleOperator, handleEquals, negate, backspace,
+  handlePercent.
+
+[CRITICAL] C-03: Error string parsed as NaN propagates silently
+  File: script.js, line 43-45 (parseDisplay function)
+  parseDisplay("Cannot divide by zero") returns NaN. If the user presses an
+  operator key while in error state, handleOperator (line 118) calls
+  parseDisplay, gets NaN, stores it in previousValue, and all subsequent
+  calculations produce NaN. The expression line shows "NaN + " etc. This is
+  a broken user experience -- the calculator becomes stuck showing NaN in the
+  expression and "Result is undefined" in the result until the user presses C.
+  Recommendation: Guard handleOperator, handleEquals, and all computation
+  functions against error state. Return early or call clearAll() if
+  currentInput is an error string.
+
+[MEDIUM] C-04: Percent behavior deviates from Windows Calculator
+  File: script.js, lines 212-222 (handlePercent function)
+  When there is no operator context (line 218-219), the function sets the
+  result to "0". Windows Calculator sets it to 0 as well, so this is correct
+  for the standalone case. However, the expression line is not updated (it
+  retains whatever was there), which is inconsistent.
+  More importantly, for chained percent: 100 + 10% should show "100 + 10"
+  in expression and "110" after equals. The current code appends the percent
+  value to the existing expression text (line 216), which may produce
+  malformed expressions if percent is pressed multiple times:
+    "100 + 10 10 10" (pressing % three times).
+  Recommendation: Track percent application state and replace rather than
+  append the percent value in the expression.
+
+[MEDIUM] C-05: Reciprocal/square/sqrt after equals uses stale expression
+  File: script.js, lines 224-257
+  After pressing equals, the expression shows e.g. "5 + 3 = ". If the user
+  then presses square, the expression becomes "sqr(8)" (correct value) but
+  the lastEquals flag is not cleared, so pressing a digit will reset
+  everything. However, pressing an operator after square will chain: the
+  expression will show "sqr(8) +" but previousValue was set to null on
+  line 153. Line 121 checks previousValue !== null, so the operator path
+  goes to the else branch (line 126), setting previousValue = current.
+  This actually works, but the expression line will show just the operator
+  symbol, losing the "sqr(8)" context. This is a minor behavioral
+  inconsistency with Windows Calculator.
+
+[LOW] C-06: Division by zero for 0/0 shows "Result is undefined"
+  File: script.js, line 52
+  The code returns NaN for 0/0 and Infinity for x/0 (x != 0). formatNumber
+  maps NaN to "Result is undefined" and Infinity to "Cannot divide by zero".
+  This matches Windows Calculator behavior. No issue per se, but negative
+  zero (-0) is not handled: -0 / 0 would produce NaN (correct), but
+  -5 / 0 produces -Infinity, which formatNumber maps to "Cannot divide by
+  zero" (correct). This is acceptable.
+
+[LOW] C-07: Backspace does not reformat numbers with decimal points
+  File: script.js, lines 182-198 (backspace function)
+  When backspacing a decimal number like "1,234.5", the raw string becomes
+  "1234." after removing "5". Since the raw string includes ".", it is not
+  reformatted with commas (line 189 check). The display shows "1234." without
+  commas. If the user then backspaces again, "." is removed and the number
+  becomes "123" (reformatted to "123"). The intermediate display of "1234."
+  without commas is a cosmetic inconsistency.
+  Recommendation: Reformat the integer portion even when trailing dot exists.
+
+[MEDIUM] C-08: Memory operations on error state
+  File: script.js, lines 296-320
+  Memory store (MS), M+, and M- all call parseDisplay(currentInput). If
+  currentInput is an error string, parseDisplay returns NaN, and the memory
+  becomes NaN. Subsequent MR will display "Result is undefined". Memory
+  recall after M+ on error: memory = 0 + NaN = NaN.
+  Recommendation: Guard memory operations against error state.
+
+================================================================================
+  3. SECURITY
+================================================================================
+
+[LOW] S-01: No use of eval() or innerHTML -- Good
+  File: script.js
+  The code uses textContent exclusively (lines 18, 63, 90, 131, 144, 149,
+  171, 216, 230, 240, 252) and never uses innerHTML, eval(), or Function().
+  This eliminates XSS vectors through display manipulation.
+  Status: PASS
+
+[INFO] S-02: IIFE pattern prevents global scope pollution
+  File: script.js, line 1 and 349
+  All code is wrapped in an IIFE: (() => { ... })();
+  No variables leak to the global scope.
+  Status: PASS
+
+[LOW] S-03: No Content Security Policy header
+  File: index.html
+  The HTML file does not include a Content-Security-Policy meta tag. While
+  this is a static page with no server-side component, adding a CSP would
+  provide defense-in-depth against potential injection if the page is ever
+  served from a web server.
+  Recommendation: Add <meta http-equiv="Content-Security-Policy"
+  content="default-src 'self'; script-src 'self'; style-src 'self'">
+
+[INFO] S-04: No external dependencies
+  The application has zero external dependencies (no CDN scripts, no
+  third-party CSS). This eliminates supply-chain attack vectors.
+  Status: PASS
+
+[INFO] S-05: No data persistence or network communication
+  The application does not use localStorage, sessionStorage, cookies,
+  fetch(), XMLHttpRequest, or WebSockets. No data exfiltration risk.
+  Status: PASS
+
+================================================================================
+  4. CODE QUALITY
+================================================================================
+
+[MEDIUM] Q-01: Magic strings for error states
+  File: script.js, lines 27-28, 201, 227, 249
+  Error states are represented as raw strings ("Cannot divide by zero",
+  "Result is undefined", "Invalid input") checked by string comparison.
+  This is fragile and has already led to bug C-02 (missing "Invalid input"
+  check in negate).
+  Recommendation: Define constants at the top of the IIFE:
+    const ERR_DIV_ZERO = 'Cannot divide by zero';
+    const ERR_UNDEFINED = 'Result is undefined';
+    const ERR_INVALID = 'Invalid input';
+  Use a helper function isErrorState() to check all three.
+
+[MEDIUM] Q-02: Duplicated formatting logic
+  File: script.js, lines 72-80 (inputDigit) and lines 189-192 (backspace)
+  The comma-formatting logic for integer values is duplicated in two places.
+  Both do parseInt + toLocaleString with special handling for negative zero.
+  Recommendation: Extract to a helper function, e.g., formatIntegerDisplay().
+
+[LOW] Q-03: Inconsistent operator highlight clearing
+  File: script.js, lines 135-136, 159, 172
+  The pattern document.querySelectorAll('.btn.operator').forEach(b =>
+  b.classList.remove('active')) is repeated three times verbatim.
+  Recommendation: Extract to clearOperatorHighlight() helper.
+
+[LOW] Q-04: No JSDoc or type annotations
+  File: script.js (entire file)
+  Functions lack documentation comments. Parameters and return types are
+  not documented. For a 349-line file this is manageable, but JSDoc would
+  improve maintainability.
+  Recommendation: Add JSDoc comments to at least the public-facing functions.
+
+[INFO] Q-05: Clean code structure overall
+  The code is well-organized with clear function names, consistent
+  indentation, and logical grouping (display, input, operations, memory,
+  event handlers). The IIFE pattern and event delegation on .buttons are
+  good practices.
+  Status: PASS (commendation)
+
+================================================================================
+  5. ACCESSIBILITY
+================================================================================
+
+[HIGH] A-01: No ARIA labels on any buttons
+  File: index.html, lines 35-63
+  None of the calculator buttons have aria-label attributes. Screen readers
+  will read the visible text, which for many buttons is a Unicode symbol:
+    - Backspace button (line 38): reads as Unicode character U+232B
+    - Divide (line 43): reads as Unicode division sign
+    - Multiply (line 48): reads as Unicode multiplication sign
+    - Subtract (line 53): reads as Unicode minus sign
+    - Square root (line 42): reads as "radical x" or similar
+    - Negate (line 60): reads as "+/ minus sign"
+  Recommendation: Add aria-label to every button. Examples:
+    <button aria-label="Backspace" ...>
+    <button aria-label="Divide" ...>
+    <button aria-label="Square root" ...>
+
+[HIGH] A-02: Display area not announced to screen readers
+  File: index.html, lines 23-26
+  The result and expression divs have no ARIA roles or live region
+  attributes. Screen readers will not announce calculation results.
+  Recommendation:
+    <div class="result" id="result" role="status" aria-live="polite"
+         aria-atomic="true">0</div>
+    <div class="expression" id="expression" role="log"
+         aria-live="polite">0</div>
+
+[HIGH] A-03: No landmark roles
+  File: index.html
+  The calculator has no role="application" or role="group" with an
+  aria-label. Screen readers cannot identify the purpose of the widget.
+  Recommendation: Add role="application" aria-label="Calculator" to
+  the .calculator div.
+
+[MEDIUM] A-04: Memory buttons lack descriptive labels
+  File: index.html, lines 28-32
+  "MC", "MR", "M+", "M-", "MS" are abbreviations that may not be clear
+  to screen reader users.
+  Recommendation: Add aria-label="Memory Clear", aria-label="Memory Recall",
+  etc.
+
+[MEDIUM] A-05: Titlebar buttons lack aria-labels
+  File: index.html, lines 14-16
+  The minimize, maximize, and close buttons use Unicode symbols with no
+  aria-labels.
+  Recommendation: Add aria-label="Minimize", aria-label="Maximize",
+  aria-label="Close".
+
+[HIGH] A-06: No keyboard focus management
+  File: script.js, lines 323-346
+  While keyboard shortcuts exist for digits and operators, there is no
+  visible focus indicator management. The CSS does include :focus-visible
+  (style.css line 232), which is good, but:
+  - Tab order follows DOM order, which is logical (good).
+  - However, there is no way to navigate to memory buttons via keyboard
+    shortcuts.
+  - The keyboard handler does not prevent default for Enter (line 337),
+    which may trigger the currently focused button AND call handleEquals,
+    causing double execution.
+  Recommendation: Add e.preventDefault() for Enter key on line 338.
+  Add keyboard shortcuts for memory functions (Ctrl+M for MS, etc.).
+
+[MEDIUM] A-07: No skip navigation or focus trap
+  File: index.html
+  As a standalone widget, the calculator should trap focus within itself
+  when active (especially since it mimics a window). Tab can escape the
+  calculator into the browser chrome.
+  Recommendation: Consider implementing a focus trap for the calculator
+  widget.
+
+================================================================================
+  6. UI/UX FIDELITY (vs. Windows 11 Calculator)
+================================================================================
+
+[MEDIUM] U-01: Missing history panel
+  Windows Calculator has a history panel (toggled by the clock icon) that
+  shows previous calculations. This is entirely absent.
+  Recommendation: Implement a collapsible history panel.
+
+[LOW] U-02: Hamburger menu and mode selector are non-functional
+  File: index.html, lines 19-22
+  The hamburger icon and "Standard" mode label are displayed but have no
+  click handlers. In Windows Calculator, this opens a navigation drawer
+  with modes (Scientific, Programmer, Date Calculation, etc.).
+  Recommendation: Either implement the navigation drawer or remove the
+  hamburger/mode selector to avoid user confusion.
+
+[LOW] U-03: Titlebar buttons are non-functional
+  File: index.html, lines 14-16
+  Minimize, maximize, and close buttons are rendered but have no event
+  handlers. They do nothing when clicked.
+  Recommendation: Either implement (e.g., close hides the calculator) or
+  mark them as decorative with aria-hidden="true" and tabindex="-1".
+
+[INFO] U-04: Color scheme differences
+  The color scheme uses purple accent (#6b5ce7) for the equals button,
+  while Windows 11 Calculator uses a lighter blue/teal accent. The dark
+  theme colors are close but not exact. This is a stylistic choice and
+  not a bug.
+
+[LOW] U-05: No responsive/resizable behavior
+  File: style.css, line 17
+  The calculator has a fixed width of 340px. Windows Calculator can be
+  resized. On very narrow screens (<340px), the calculator will overflow.
+  Recommendation: Add max-width: 100% and appropriate media queries.
+
+================================================================================
+  7. PERFORMANCE
+================================================================================
+
+[LOW] P-01: querySelectorAll called repeatedly for operator highlighting
+  File: script.js, lines 135, 159, 172
+  document.querySelectorAll('.btn.operator') is called every time an
+  operator is pressed, equals is pressed, or clear is called. While this
+  is negligible for 4 operator buttons, caching the NodeList would be
+  marginally more efficient.
+  Recommendation: Cache the operator buttons at initialization:
+    const operatorBtns = document.querySelectorAll('.btn.operator');
+  Then use operatorBtns.forEach(...).
+
+[INFO] P-02: Event delegation is used efficiently
+  File: script.js, line 265
+  The button grid uses a single event listener with event delegation via
+  e.target.closest('.btn'). This is an efficient pattern.
+  Status: PASS (commendation)
+
+================================================================================
+  8. BROWSER COMPATIBILITY
+================================================================================
+
+[MEDIUM] B-01: toLocaleString locale dependency
+  File: script.js, lines 30, 40, 78, 192
+  toLocaleString('en-US') is used for number formatting. This is explicit
+  and correct, but parseDisplay (line 44) only strips commas. If the
+  browser's toLocaleString implementation for 'en-US' ever uses a different
+  thousands separator (unlikely but possible in non-standard environments),
+  parsing would break.
+  Recommendation: Consider using Intl.NumberFormat explicitly for more
+  predictable behavior, or implement manual comma insertion.
+
+[LOW] B-02: CSS gap property in flexbox
+  File: style.css, lines 42, 72, 129
+  The gap property in flexbox is used. This is supported in all modern
+  browsers but not in older versions (Safari < 14.1, IE 11).
+  Impact: Minimal, as the application targets modern browsers.
+
+[LOW] B-03: :focus-visible pseudo-class
+  File: style.css, line 232
+  :focus-visible is well-supported in modern browsers but not in older
+  ones. No fallback :focus style is provided.
+  Recommendation: Add a :focus fallback for older browsers:
+    .btn:focus { outline: 2px solid #6b5ce7; outline-offset: -2px; }
+    .btn:focus:not(:focus-visible) { outline: none; }
+
+================================================================================
+  9. SUMMARY OF FINDINGS BY SEVERITY
+================================================================================
+
+CRITICAL (1):
+  C-03  Error string parsed as NaN propagates through calculations
+
+HIGH (5):
+  C-01  Floating-point precision issues in chained operations
+  A-01  No ARIA labels on any buttons
+  A-02  Display area not announced to screen readers
+  A-03  No landmark roles for the calculator widget
+  A-06  No keyboard focus management; Enter key double-fires
+
+MEDIUM (9):
+  C-02  Error state not fully locked down (missing "Invalid input" check)
+  C-04  Percent behavior deviates from Windows Calculator on repeat press
+  C-05  Reciprocal/square/sqrt after equals loses expression context
+  C-08  Memory operations on error state store NaN
+  Q-01  Magic strings for error states
+  Q-02  Duplicated formatting logic
+  A-04  Memory buttons lack descriptive ARIA labels
+  A-05  Titlebar buttons lack ARIA labels
+  A-07  No focus trap for the calculator widget
+  B-01  toLocaleString locale dependency
+  U-01  Missing history panel
+
+LOW (7):
+  C-06  Negative zero edge case (acceptable)
+  C-07  Backspace does not reformat decimal numbers with commas
+  Q-03  Repeated operator highlight clearing code
+  Q-04  No JSDoc or type annotations
+  U-02  Hamburger menu is non-functional
+  U-03  Titlebar buttons are non-functional
+  U-05  No responsive/resizable behavior
+  S-03  No Content Security Policy meta tag
+  B-02  CSS gap property compatibility
+  B-03  :focus-visible without fallback
+  P-01  querySelectorAll called repeatedly (micro-optimization)
+
+INFO (5):
+  S-01  No eval/innerHTML -- clean (PASS)
+  S-02  IIFE prevents global pollution (PASS)
+  S-04  No external dependencies (PASS)
+  S-05  No data persistence or network (PASS)
+  Q-05  Clean code structure overall (PASS)
+  P-02  Event delegation used efficiently (PASS)
+  U-04  Color scheme stylistic differences (acceptable)
+
+================================================================================
+                          END OF AUDIT REPORT
+================================================================================
