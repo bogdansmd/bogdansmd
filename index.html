@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculator</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="calculator">
+        <div class="titlebar">
+            <span class="titlebar-title">Calculator</span>
+            <div class="titlebar-buttons">
+                <button class="titlebar-btn minimize">&#x2013;</button>
+                <button class="titlebar-btn maximize">&#x25A1;</button>
+                <button class="titlebar-btn close">&#x2715;</button>
+            </div>
+        </div>
+        <div class="mode-selector">
+            <span class="hamburger">&#9776;</span>
+            <span class="mode-label">Standard</span>
+        </div>
+        <div class="display">
+            <div class="expression" id="expression"></div>
+            <div class="result" id="result">0</div>
+        </div>
+        <div class="memory-bar">
+            <button class="mem-btn" id="mc" disabled>MC</button>
+            <button class="mem-btn" id="mr" disabled>MR</button>
+            <button class="mem-btn" id="mplus">M+</button>
+            <button class="mem-btn" id="mminus">M-</button>
+            <button class="mem-btn" id="ms">MS</button>
+        </div>
+        <div class="buttons">
+            <button class="btn func" data-action="percent">%</button>
+            <button class="btn func" data-action="ce">CE</button>
+            <button class="btn func" data-action="clear">C</button>
+            <button class="btn func" data-action="backspace">&#x232B;</button>
+
+            <button class="btn func" data-action="reciprocal">1/x</button>
+            <button class="btn func" data-action="square">x&sup2;</button>
+            <button class="btn func" data-action="sqrt">&radic;x</button>
+            <button class="btn operator" data-action="divide">&divide;</button>
+
+            <button class="btn number" data-value="7">7</button>
+            <button class="btn number" data-value="8">8</button>
+            <button class="btn number" data-value="9">9</button>
+            <button class="btn operator" data-action="multiply">&times;</button>
+
+            <button class="btn number" data-value="4">4</button>
+            <button class="btn number" data-value="5">5</button>
+            <button class="btn number" data-value="6">6</button>
+            <button class="btn operator" data-action="subtract">&minus;</button>
+
+            <button class="btn number" data-value="1">1</button>
+            <button class="btn number" data-value="2">2</button>
+            <button class="btn number" data-value="3">3</button>
+            <button class="btn operator" data-action="add">+</button>
+
+            <button class="btn func" data-action="negate">+/&minus;</button>
+            <button class="btn number" data-value="0">0</button>
+            <button class="btn func" data-action="decimal">.</button>
+            <button class="btn equals" data-action="equals">=</button>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
