@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Hi, I'm Bogdan</title>
+  <link rel="icon" href="t_icon_96.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --bg: #0e1320;
+      --fg: #e8edf7;
+      --muted: #9aa5bd;
+      --accent: #4fc3f7;
+      --card: rgba(255, 255, 255, 0.06);
+      --border: rgba(255, 255, 255, 0.12);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: radial-gradient(1200px 800px at 20% 0%, #1b2440 0%, var(--bg) 60%);
+      color: var(--fg);
+      font-family: -apple-system, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+    }
+    header { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+    header img { width: 44px; height: 44px; }
+    header h1 { font-size: 28px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+    header p { margin: 0; color: var(--muted); font-size: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 17px; font-weight: 600; }
+    .card p  { margin: 0; color: var(--muted); line-height: 1.5; font-size: 15px; }
+    .stack { display: flex; flex-wrap: wrap; gap: 10px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 12px; border-radius: 999px;
+      background: rgba(79, 195, 247, 0.12);
+      border: 1px solid rgba(79, 195, 247, 0.35);
+      color: var(--accent);
+      font-size: 14px;
+    }
+    .counter {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .counter .value {
+      font-variant-numeric: tabular-nums;
+      font-size: 40px; font-weight: 700;
+      min-width: 80px; text-align: center;
+    }
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--fg);
+      font-size: 22px;
+      font-weight: 600;
+      width: 56px; height: 56px;
+      border-radius: 16px;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+    button:active { transform: scale(0.94); background: rgba(255, 255, 255, 0.14); }
+    footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 8px; }
+    a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="t_icon_96.svg" alt="">
+      <div>
+        <h1>Hi, I'm Bogdan <span aria-hidden="true">&#128075;</span></h1>
+        <p>A tiny program running on your iPad.</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>About</h2>
+      <p>Analysis &amp; analytics in market data and operational risk within financial institutions. Curious about blockchain and other emerging tech.</p>
+    </section>
+
+    <section class="card">
+      <h2>Stack</h2>
+      <div class="stack">
+        <span class="chip">Python</span>
+        <span class="chip">R</span>
+        <span class="chip">PostgreSQL</span>
+        <span class="chip">SQL</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Tap counter</h2>
+      <div class="counter">
+        <button id="dec" aria-label="Decrement">&minus;</button>
+        <div class="value" id="value">0</div>
+        <button id="inc" aria-label="Increment">+</button>
+      </div>
+    </section>
+
+    <footer>
+      <a href="https://www.linkedin.com/in/bogdan-smedescu-450a75185/">LinkedIn</a>
+      &nbsp;&middot;&nbsp;
+      <a href="https://github.com/bogdansmd">GitHub</a>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      var KEY = "bogdansmd.ipad.count";
+      var value = document.getElementById("value");
+      var n = parseInt(localStorage.getItem(KEY) || "0", 10) || 0;
+      var render = function () {
+        value.textContent = n;
+        localStorage.setItem(KEY, String(n));
+      };
+      document.getElementById("inc").addEventListener("click", function () { n++; render(); });
+      document.getElementById("dec").addEventListener("click", function () { n--; render(); });
+      render();
+    })();
+  </script>
+</body>
+</html>
